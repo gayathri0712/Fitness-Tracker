@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Fitness Watch Pro</title>
+
+<style>
+
+body{
+    margin:0;
+    font-family:Arial;
+    background:#000;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    height:100vh;
+    color:white;
+}
+
+.watch{
+    width:350px;
+    height:680px;
+    background:#0b1220;
+    border-radius:40px;
+    padding:15px;
+    box-shadow:0 0 40px #00ffe1;
+    overflow-y:auto;
+    display:flex;
+    flex-direction:column;
+    gap:10px;
+}
+
+.title{
+    text-align:center;
+    font-size:22px;
+    color:#00ffe1;
+    font-weight:bold;
+}
+
+.status{
+    text-align:center;
+    color:#00ff99;
+    font-size:14px;
+}
+
+.card{
+    background:#111a2e;
+    padding:12px;
+    border-radius:14px;
+    text-align:center;
+}
+
+.value{
+    font-size:30px;
+    color:#00ff99;
+    font-weight:bold;
+    margin-bottom:8px;
+}
+
+input, select{
+    width:100%;
+    padding:10px;
+    margin-top:5px;
+    border:none;
+    border-radius:8px;
+    box-sizing:border-box;
+}
+
+button{
+    width:100%;
+    padding:12px;
+    border:none;
+    border-radius:10px;
+    background:#00ffe1;
+    font-weight:bold;
+    margin-top:5px;
+    cursor:pointer;
+    transition:0.3s;
+}
+
+button:hover{
+    transform:scale(1.02);
+}
+
+.chart{
+    display:flex;
+    justify-content:space-between;
+    align-items:flex-end;
+    height:120px;
+    margin-top:10px;
+}
+
+.bar{
+    width:12%;
+    background:#00ffe1;
+    border-radius:5px;
+}
+
+#ai{
+    font-size:13px;
+    margin-top:5px;
+    color:white;
+    min-height:40px;
+}
+
+.heart{
+    animation:beat 1s infinite;
+}
+
+@keyframes beat{
+    0%{transform:scale(1);}
+    50%{transform:scale(1.1);}
+    100%{transform:scale(1);}
+}
+
+</style>
+</head>
+
+<body>
+
+<div class="watch">
+
+<div class="title">🤖 AI FITNESS PRO</div>
+
+<div class="status" id="status">
+Ready To Start
+</div>
+
+<!-- INPUTS -->
+
+<div class="card">
+⚖️ Weight
+<input id="weight" type="number" placeholder="Enter weight">
+</div>
+
+<div class="card">
+😊 Mood
+<select id="mood">
+<option value="happy">Happy</option>
+<option value="tired">Tired</option>
+<option value="stressed">Stressed</option>
+<option value="energetic">Energetic</option>
+</select>
+</div>
+
+<!-- STATS -->
+
+<div class="card">
+
+👣 Steps
+<div class="value" id="steps">0</div>
+
+🔥 Calories
+<div class="value" id="cal">0</div>
+
+📍 Distance (KM)
+<div class="value" id="dist">0</div>
+
+🏃 Speed (KM/H)
+<div class="value" id="speed">0</div>
+
+❤️ Heart Rate
+<div class="value heart" id="heart">72</div>
+
+</div>
+
+<!-- BUTTONS -->
+
+<button onclick="start()">▶ Start Workout</button>
+<button onclick="stop()">⏹ Stop Workout</button>
+<button onclick="save()">💾 Save Day</button>
+<button onclick="resetData()">🔄 Reset</button>
+
+<!-- AI COACH -->
+
+<div class="card">
+
+🤖 AI COACH
+
+<div id="ai">
+Start workout to activate AI
+</div>
+
+<button onclick="diet()">🥗 Diet Plan</button>
+
+</div>
+
+<!-- WEEKLY -->
+
+<div class="card">
+
+📊 Weekly Progress
+
+<div class="chart" id="chart"></div>
+
+</div>
+
+</div>
+
+<script>
+
+/* VARIABLES */
+
+let steps = 0;
+let cal = 0;
+let dist = 0;
+
+let last = 0;
+let track = false;
+let startTime = 0;
+
+let lastMagnitude = 0;
+
+/* STEP ENGINE */
+
+function motion(e){
+
+    if(!track) return;
+
+    let a = e.accelerationIncludingGravity;
+
+    if(!a) return;
+
+    let total = Math.sqrt(
+        (a.x*a.x)+
+        (a.y*a.y)+
+        (a.z*a.z)
+    );
+
+    let change = Math.abs(total - lastMagnitude);
+
+    let now = Date.now();
+
+    /* FILTERED STEP DETECTION */
+
+    if(total > 22 && change > 6 && (now-last) > 800){
+
+        steps++;
+
+        let w =
+        parseFloat(document.getElementById("weight").value)
+        || 60;
+
+        cal += (0.03*w)/70;
+
+        dist += 0.0008;
+
+        document.getElementById("steps").innerText =
+        steps;
+
+        document.getElementById("cal").innerText =
+        cal.toFixed(2);
+
+        document.getElementById("dist").innerText =
+        dist.toFixed(2);
+
+        last = now;
+    }
+
+    lastMagnitude = total;
+}
+
+/* START */
+
+function start(){
+
+    if(track) return;
+
+    track = true;
+
+    startTime = Date.now();
+
+    document.getElementById("status").innerText =
+    "Workout Running 🚀";
+
+    alert("Workout Started 🚀");
+
+    if(typeof DeviceMotionEvent !== "undefined" &&
+       typeof DeviceMotionEvent.requestPermission === "function"){
+
+        DeviceMotionEvent.requestPermission()
+        .then(response=>{
+
+            if(response === "granted"){
+
+                window.addEventListener(
+                    "devicemotion",
+                    motion
+                );
+
+            }else{
+
+                alert("Motion permission denied");
+
+            }
+
+        })
+        .catch(console.error);
+
+    }else{
+
+        window.addEventListener(
+            "devicemotion",
+            motion
+        );
+    }
+
+    reminder();
+}
+
+/* STOP */
+
+function stop(){
+
+    if(!track) return;
+
+    track = false;
+
+    window.removeEventListener(
+        "devicemotion",
+        motion
+    );
+
+    let hours =
+    ((Date.now()-startTime)||1)/3600000;
+
+    let speed = dist / hours;
+
+    document.getElementById("speed").innerText =
+    speed.toFixed(2);
+
+    document.getElementById("status").innerText =
+    "Workout Stopped";
+
+    aiCoach();
+}
+
+/* RESET */
+
+function resetData(){
+
+    steps = 0;
+    cal = 0;
+    dist = 0;
+
+    document.getElementById("steps").innerText = 0;
+    document.getElementById("cal").innerText = 0;
+    document.getElementById("dist").innerText = 0;
+    document.getElementById("speed").innerText = 0;
+
+    document.getElementById("ai").innerText =
+    "Data Reset Complete";
+
+}
+
+/* AI COACH */
+
+function aiCoach(){
+
+    let mood =
+    document.getElementById("mood").value;
+
+    let msg = "";
+
+    if(steps < 1000){
+
+        msg = "Low activity 🚶 Move more!";
+
+    }else if(steps < 5000){
+
+        msg = "Good job 👍";
+
+    }else{
+
+        msg = "Excellent 🔥";
+    }
+
+    if(mood === "tired")
+        msg += " Take rest.";
+
+    if(mood === "stressed")
+        msg += " Try meditation.";
+
+    if(mood === "energetic")
+        msg += " Do HIIT workout.";
+
+    document.getElementById("ai").innerText =
+    msg;
+
+    speak(msg);
+}
+
+/* DIET PLAN */
+
+function diet(){
+
+    let w =
+    parseFloat(document.getElementById("weight").value)
+    || 60;
+
+    let mood =
+    document.getElementById("mood").value;
+
+    let diet = "";
+
+    if(w < 50){
+
+        diet = "Milk + banana + nuts";
+
+    }else if(w < 75){
+
+        diet = "Rice + eggs + veggies";
+
+    }else{
+
+        diet = "Low carb + protein diet";
+    }
+
+    if(mood === "tired")
+        diet += " + energy foods";
+
+    if(mood === "stressed")
+        diet += " + fruits & nuts";
+
+    if(mood === "energetic")
+        diet += " + protein boost";
+
+    document.getElementById("ai").innerText =
+    "🥗 " + diet;
+
+    speak(diet);
+}
+
+/* SAVE WEEKLY DATA */
+
+function save(){
+
+    let data =
+    JSON.parse(localStorage.getItem("week") || "[]");
+
+    data.push(steps);
+
+    if(data.length > 7)
+        data.shift();
+
+    localStorage.setItem(
+        "week",
+        JSON.stringify(data)
+    );
+
+    render();
+
+    document.getElementById("ai").innerText =
+    "✅ Day Saved";
+}
+
+/* CHART */
+
+function render(){
+
+    let data =
+    JSON.parse(localStorage.getItem("week") || "[]");
+
+    let chart =
+    document.getElementById("chart");
+
+    chart.innerHTML = "";
+
+    let max =
+    Math.max(...data,1);
+
+    for(let i=0;i<7;i++){
+
+        let bar =
+        document.createElement("div");
+
+        bar.className = "bar";
+
+        bar.style.height =
+        (((data[i] || 0)/max)*100) + "%";
+
+        chart.appendChild(bar);
+    }
+}
+
+/* REMINDERS */
+
+function reminder(){
+
+    setTimeout(()=>{
+
+        if(track)
+        speak("Drink water 💧");
+
+    },5000);
+
+    setTimeout(()=>{
+
+        if(track)
+        speak("Move your body 🚶");
+
+    },10000);
+}
+
+/* VOICE */
+
+function speak(text){
+
+    let s =
+    new SpeechSynthesisUtterance(text);
+
+    speechSynthesis.speak(s);
+}
+
+/* REALISTIC HEART RATE */
+
+let currentHeart = 72;
+
+function updateHeart(){
+
+    if(track){
+
+        if(steps < 100){
+
+            currentHeart =
+            75 + Math.floor(Math.random()*5);
+
+        }else if(steps < 500){
+
+            currentHeart =
+            85 + Math.floor(Math.random()*10);
+
+        }else if(steps < 1500){
+
+            currentHeart =
+            100 + Math.floor(Math.random()*15);
+
+        }else{
+
+            currentHeart =
+            120 + Math.floor(Math.random()*20);
+        }
+
+    }else{
+
+        currentHeart =
+        68 + Math.floor(Math.random()*8);
+    }
+
+    document.getElementById("heart").innerText =
+    currentHeart;
+}
+
+setInterval(updateHeart,2000);
+
+/* LOAD */
+
+window.onload = render;
+
+</script>
+
+</body>
+</html>
